@@ -25,13 +25,13 @@ export interface PageEditorVersionPreview {
 
 export interface EditorState {
   page: PageEditorPage
-  modal?: 'edit' | 'create' | 'delete' | 'restore' | 'move' | 'properties' | 'versions' | 'editschedule' | 'viewURL'
+  modal?: 'edit' | 'create' | 'generate' | 'delete' | 'restore' | 'move' | 'properties' | 'versions' | 'editschedule' | 'viewURL'
   selectedPath?: string
   selectedLabel?: string
   selectedMaxReached?: boolean
   selectedMayDelete?: boolean
   selectedMayEdit?: boolean
-  selectedCustomize?: { customized: boolean }
+  selectedCustomize?: { customized: boolean, generate?: boolean }
   state?: any
   cutAllowed?: boolean
   copyAllowed?: boolean
@@ -55,6 +55,12 @@ export interface EditorState {
     availableComponentsByCategory: { category: string, templates: (EnhancedUITemplate & { useOnPageWithoutRole: boolean })[] }[]
     templateKey?: string
     disableAddToTop?: boolean
+    /**
+     * the create came from a generate customize bar: the chosen template is created from
+     * minimal data without opening its dialog. Cleared when the API rejects that data for a
+     * template that has a dialog, so the dialog opens as it would in the normal add flow.
+     */
+    generate?: boolean
   }
   scrollY?: number
 }
@@ -186,7 +192,8 @@ class PageEditorStore extends Store<IPageEditorStore> {
     })
   }
 
-  async addComponentShowModal (path: string, refreshIframe: () => Promise<void>, disableAddToTop: boolean, addToTop?: boolean) {
+  /** looks up what the editor may add to the area at `path` and builds the `creating` state for it */
+  private async prepareCreating (path: string, disableAddToTop: boolean) {
     const active = this.getActiveState()
     if (!active) return
     const m = path.match(/(.*)\.?areas\.([\w-]+)$/)
@@ -196,18 +203,67 @@ class PageEditorStore extends Store<IPageEditorStore> {
     const templateKey = parentData.templateKey
     const availableComponents = await api.getAvailableComponents(templateKey, area, active.pageId)
     const availableComponentsByCategory = Object.entries(groupby(availableComponents, 'displayCategory')).map(([category, templates]) => ({ category, templates }))
-    this.update(v => set(v, `editors["${active.pageId}"]`, { ...active.editor, modal: 'create', editing: undefined, creating: { path, componentEventualPath: path + '.' + String(parentData.areas?.[area]?.length ?? 0), data: undefined, availableComponents, availableComponentsByCategory, disableAddToTop } }))
+    const creating: NonNullable<EditorState['creating']> = { path, componentEventualPath: path + '.' + String(parentData.areas?.[area]?.length ?? 0), data: undefined, availableComponents, availableComponentsByCategory, disableAddToTop }
+    return { active, creating }
+  }
+
+  async addComponentShowModal (path: string, refreshIframe: () => Promise<void>, disableAddToTop: boolean, addToTop?: boolean) {
+    const prepared = await this.prepareCreating(path, disableAddToTop)
+    if (!prepared) return
+    const { active, creating } = prepared
+    this.update(v => set(v, `editors["${active.pageId}"]`, { ...active.editor, modal: 'create', editing: undefined, creating }))
     this.logActionShown('Add Component', path)
-    if (availableComponents.length === 1) await this.addComponentChooseTemplate(availableComponents[0].templateKey, refreshIframe, !!addToTop)
+    if (creating.availableComponents.length === 1) await this.addComponentChooseTemplate(creating.availableComponents[0].templateKey, refreshIframe, !!addToTop)
+  }
+
+  /**
+   * A generate customize bar was activated: its area's default content stands in for a component
+   * that has areas of its own, so we ask the editor to confirm and then create the component
+   * without opening its dialog. Continuing uses generateComponentContinue.
+   *
+   * The lookup happens before the confirmation so that an editor who may not use any of the
+   * area's components gets the same "No components to add." modal the normal add flow shows,
+   * instead of a confirmation that could not lead anywhere.
+   */
+  async generateComponentShowModal (path: string) {
+    const prepared = await this.prepareCreating(path, true) // the area holds at most one component
+    if (!prepared) return
+    const { active, creating } = prepared
+    const generate = creating.availableComponents.length > 0
+    this.update(v => set(v, `editors["${active.pageId}"]`, { ...active.editor, modal: generate ? 'generate' : 'create', editing: undefined, creating: { ...creating, generate } }))
+    this.logActionShown(generate ? 'Generate Component' : 'Add Component', path)
+  }
+
+  /** the editor confirmed the generate modal */
+  async generateComponentContinue (refreshIframe: () => Promise<void>) {
+    const creating = this.getActiveState()?.editor.creating
+    if (!creating?.generate) return
+    // with more than one available component this shows the chooser
+    this.updateEditorState(editorState => ({ ...editorState, modal: 'create' }))
+    if (creating.availableComponents.length === 1) await this.addComponentChooseTemplate(creating.availableComponents[0].templateKey, refreshIframe, false)
   }
 
   async addComponentChooseTemplate (templateKey: string, refreshIframe: () => Promise<void>, addToTop: boolean) {
     const def = templateRegistry.getTemplate(templateKey)
     this.updateEditorState(editorState => ({ ...editorState, creating: { ...editorState.creating!, templateKey, data: undefined } }))
-    if (def && def.dialog == null) {
+    const generate = !!this.getActiveState()?.editor.creating?.generate
+    if (def && (def.dialog == null || generate)) {
       const data = def.randomId ? { [def.randomId]: randomid() } : {}
       const resp = await this.addComponentSubmit({ ...data, areas: def.genDefaultContent({ ...data, templateKey }) }, undefined, addToTop)
-      if (resp?.success) await refreshIframe()
+      if (resp?.success) {
+        await refreshIframe()
+      } else if (generate) {
+        if (def.dialog != null) {
+          // the template needs more than minimal data, fall back to its dialog as in the normal
+          // add flow, keeping the generated id
+          this.updateEditorState(editorState => editorState.creating?.templateKey === templateKey
+            ? { ...editorState, creating: { ...editorState.creating, generate: false, data: def.randomId ? data : undefined } }
+            : editorState)
+        } else {
+          toast(resp?.messages[0]?.message ?? `Unable to add ${def.name}.`)
+          this.updateEditorState(editorState => ({ ...editorState, modal: undefined, editing: undefined, creating: undefined }))
+        }
+      }
     }
   }
 
@@ -339,7 +395,7 @@ class PageEditorStore extends Store<IPageEditorStore> {
     this.updateEditorState(editorState => ({ ...editorState, modal: undefined, editing: undefined, creating: undefined }))
   }
 
-  select (path?: string, label?: string, maxreached?: boolean, mayDelete?: boolean, mayEdit?: boolean, customize?: { customized: boolean }) {
+  select (path?: string, label?: string, maxreached?: boolean, mayDelete?: boolean, mayEdit?: boolean, customize?: { customized: boolean, generate?: boolean }) {
     // TODO: Determine if we want to log every component select.
     this.updateEditorState(editorState => ({ ...editorState, selectedPath: path, selectedLabel: label, selectedMaxReached: !!maxreached, selectedMayDelete: !!mayDelete, selectedMayEdit: !!mayEdit, selectedCustomize: path ? customize : undefined }))
   }

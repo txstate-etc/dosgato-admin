@@ -13,6 +13,7 @@
   import alarmFill from '@iconify-icons/ph/alarm-fill'
   import historyIcon from '@iconify-icons/mdi/history'
   import pencilIcon from '@iconify-icons/mdi/pencil'
+  import plusIcon from '@iconify-icons/mdi/plus'
   import publishIcon from '@iconify-icons/mdi/publish'
   import scissors from '@iconify-icons/ph/scissors'
   import trash from '@iconify-icons/ph/trash'
@@ -69,6 +70,12 @@
     } else if ($editorStore.selectedCustomize) {
       // editing mode, customize bar selected; it can't be deleted, moved, cut, copied or pasted into
       if (!$editorStore.selectedCustomize.customized) {
+        // a generate bar asks for confirmation and then creates the component without its dialog
+        if ($editorStore.selectedCustomize.generate) {
+          return [previewGroup,
+            { label: 'Customize', icon: plusIcon, onClick: () => { void pageEditorStore.generateComponentShowModal(selectedPath) } }
+          ]
+        }
         return [previewGroup,
           { label: 'Customize', icon: pencilIcon, onClick: () => { void pageEditorStore.addComponentShowModal(selectedPath, refreshIframe, true) } }
         ]
@@ -101,7 +108,7 @@
     }
   }
 
-  function onMessage (message: { action: string, path: string, allpaths?: string[], from?: string, to?: string, scrollTop?: number, pageId?: string, label?: string, maxreached?: boolean, state?: any, mayDelete?: boolean, mayEdit?: boolean, customize?: boolean, customized?: boolean, editbarpaths?: string[], buttonIndex?: number, disableAddToTop?: boolean, newbarpaths?: { path: string, maxreached: boolean }[] }) {
+  function onMessage (message: { action: string, path: string, allpaths?: string[], from?: string, to?: string, scrollTop?: number, pageId?: string, label?: string, maxreached?: boolean, state?: any, mayDelete?: boolean, mayEdit?: boolean, customize?: boolean, customized?: boolean, generate?: boolean, editbarpaths?: string[], buttonIndex?: number, disableAddToTop?: boolean, newbarpaths?: { path: string, maxreached: boolean }[] }) {
     if (message.action === 'scroll') {
       $editorStore.scrollY = message.scrollTop!
       return
@@ -123,7 +130,7 @@
       }
       iframe.contentWindow?.postMessage({ movablePaths }, '*')
     } else if (message.action === 'select') {
-      pageEditorStore.select(message.path, message.label, message.maxreached, message.mayDelete, message.mayEdit, message.customize ? { customized: !!message.customized } : undefined)
+      pageEditorStore.select(message.path, message.label, message.maxreached, message.mayDelete, message.mayEdit, message.customize ? { customized: !!message.customized, generate: !!message.generate } : undefined)
     } else if (message.action === 'edit') {
       pageEditorStore.editComponentShowModal(message.path)
     } else if (message.action === 'restore') {
@@ -145,7 +152,8 @@
       pageEditorStore.clearClipboard()
       iframe.contentWindow?.postMessage({ action: 'cancelcopy' }, '*')
     } else if (message.action === 'create') {
-      void pageEditorStore.addComponentShowModal(message.path, refreshIframe, message.disableAddToTop ?? false, addToTop)
+      if (message.generate) void pageEditorStore.generateComponentShowModal(message.path)
+      else void pageEditorStore.addComponentShowModal(message.path, refreshIframe, message.disableAddToTop ?? false, addToTop)
     } else if (message.action === 'del') {
       pageEditorStore.removeComponentShowModal(message.path)
     } else if (message.action === 'drop') {
@@ -196,6 +204,10 @@
 
   async function refreshIframe () {
     iframe.src = iframe.src // force refresh the iframe
+  }
+
+  async function onGenerateComponentContinue () {
+    await pageEditorStore.generateComponentContinue(refreshIframe)
   }
 
   function onAddComponentChooseTemplate (templateKey: string) {
@@ -378,7 +390,9 @@
   {#if $editorStore.creating.templateKey}
     {@const template = templateRegistry.getTemplate($editorStore.creating.templateKey)}
     {#if template}
-      {#if template.dialog}
+      <!-- a generate create only shows the dialog after the API rejected the template's minimal data,
+           and then preloads the generated id -->
+      {#if template.dialog && !$editorStore.creating.generate}
         <FormDialog {chooserClient} {dataChooserClient} {tagClient} icon={template.icon} title={template.name} preload={$editorStore.creating.data} submit={onAddComponentSubmit} validate={onAddComponentValidate} on:escape={cancelModal} let:data>
           <svelte:component this={template.dialog} creating={true} page={$editorStore.page} path={$editorStore.creating.componentEventualPath} {data} templateProperties={pagetemplate.templateProperties} {environmentConfig} />
         </FormDialog>
@@ -425,6 +439,10 @@
       {/if}
     </Dialog>
   {/if}
+{:else if $editorStore.modal === 'generate' && $editorStore.creating}
+  <Dialog icon={plusIcon} title={($editorStore.selectedPath === $editorStore.creating.path ? $editorStore.selectedLabel : undefined) || 'Customize'} cancelText="No" continueText="Yes" on:escape={cancelModal} on:continue={onGenerateComponentContinue}>
+    Do you want to customize this section?
+  </Dialog>
 {:else if $editorStore.modal === 'delete' && $editorStore.editing}
   {@const template = templateRegistry.getTemplate($editorStore.editing.templateKey)}
   <Dialog icon={template?.icon} title="Delete {template?.name ?? 'Content'}" cancelText="Cancel" continueText="Delete" on:escape={cancelModal} on:continue={onDeleteComponentSubmit}>

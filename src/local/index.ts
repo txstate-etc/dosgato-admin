@@ -5,6 +5,7 @@ import { buildingDataTemplate } from './building.js'
 import { colorDataTemplate } from './colordata.js'
 import { linkTestComponentTemplate } from './linkcomponent.js'
 import { dynamicOnlyComponentTemplate } from './dynamiconly.js'
+import { generateSectionTemplate } from './generate.js'
 import { ownBarComponentTemplate } from './ownbar.js'
 import { panelTemplate } from './panel.js'
 import { quoteTemplate } from './quote.js'
@@ -12,6 +13,7 @@ import { pageTemplate1 } from './pagetemplate1.js'
 import { pageTemplate2 } from './pagetemplate2.js'
 import { pageTemplate3 } from './pagetemplate3.js'
 import { pageTemplate4 } from './pagetemplate4.js'
+import { pageTemplate5 } from './pagetemplate5.js'
 import { richText } from './richtext.js'
 import { HorizontalRule } from './horizontalrule.js'
 import { teamTemplate } from './team.js'
@@ -31,6 +33,7 @@ export const uiConfig: UIConfig = {
     linkTestComponentTemplate,
     dynamicOnlyComponentTemplate,
     ownBarComponentTemplate,
+    generateSectionTemplate,
     quoteTemplate,
     HorizontalRule,
     panelTemplate,
@@ -38,6 +41,7 @@ export const uiConfig: UIConfig = {
     pageTemplate2,
     pageTemplate3,
     pageTemplate4,
+    pageTemplate5,
     richText,
     songTemplate,
     textImage,
