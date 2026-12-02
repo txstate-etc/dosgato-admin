@@ -25,7 +25,6 @@
   import type { RouteId } from '$app/types'
   import { confirmationStore, currentSubNav, globalStore, subNavSize, subnavStore, toasts, LabeledIconButton, TopNavLink, environmentConfig, uiLog, api, smartGoto, type SmartLink } from '$lib'
   import { uiConfig } from '../local'
-  import '../local/tracking.js'
   import '../normalize.css'
   import '../app.css'
 

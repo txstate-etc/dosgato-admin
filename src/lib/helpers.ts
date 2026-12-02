@@ -7,6 +7,7 @@ import archive from '@iconify-icons/ph/archive'
 import { goto } from '$app/navigation'
 import type { ResolvedPathname } from '$app/types'
 import { sandboxIcon } from './icons'
+import { traceContext } from './tracing'
 
 export function messageForDialog (messages: MessageFromAPI[], prefix?: string) {
   return messages.map(m => (
@@ -35,9 +36,11 @@ export function ensureRequiredNotNull (data: any, requiredFields: string[]) {
 
 export function uploadWithProgress (url: URL | string, headers: Record<string, string>, formData: FormData, progress: (ratio: number) => void, signal?: AbortSignal): { promise: Promise<number>, abort: () => void } {
   const request = new XMLHttpRequest()
+  const trace = traceContext.startRequest()
   const promise = new Promise<number>((resolve, reject) => {
     request.open('POST', url)
     for (const [key, val] of Object.entries(headers)) request.setRequestHeader(key, val)
+    request.setRequestHeader('traceparent', trace.traceparent)
     request.upload.addEventListener('progress', e => progress(e.loaded / e.total))
 
     // request finished
@@ -58,7 +61,7 @@ export function uploadWithProgress (url: URL | string, headers: Record<string, s
 
     if (signal?.aborted) request.abort()
     else signal?.addEventListener('abort', () => request.abort())
-  })
+  }).finally(trace.end)
   return { promise, abort: () => request.abort() }
 }
 

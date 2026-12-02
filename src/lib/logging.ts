@@ -1,7 +1,7 @@
 import type { ITreeStore } from '@dosgato/dialog'
 import type { UserEvent } from '@dosgato/templating'
 import { environmentConfig } from './stores'
-import { isNotEmpty } from 'txstate-utils'
+import { traceContext } from './tracing'
 
 /** A UserEvent without `screen` — callers provide everything else and `uiLog.log()`
  * fills in `screen` from the current SvelteKit route automatically. */
@@ -25,10 +25,12 @@ class InteractionLogger {
 
   /** Log a fully formed UserEvent, bypassing automatic `screen` injection. Used for
    * navigation events where the originating screen has already changed by the time
-   * the event is recorded. */
+   * the event is recorded.
+   *
+   * Adds `additionalProperties.traceId`, the trace that API requests sent since the previous
+   * event belong to, and starts a new trace. See `traceContext` in tracing.ts. */
   logRaw (event: UserEvent) {
-    const { additionalProperties, ...rest } = event
-    this.logger({ ...rest, ...(isNotEmpty(additionalProperties) && { additionalProperties }) }, environmentConfig)
+    this.logger({ ...event, additionalProperties: { ...event.additionalProperties, traceId: traceContext.rotate() } }, environmentConfig)
   }
 
   /** Get a human-readable target from a TreeStore's selection. Returns the named

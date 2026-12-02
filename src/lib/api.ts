@@ -60,6 +60,7 @@ import { templateRegistry } from './registry'
 import { environmentConfig, toast, LaunchState } from './stores'
 import { messageForDialog, mutationForDialog } from './helpers'
 import { schemaVersion } from './schemaversion'
+import { traceContext } from './tracing'
 import { DateTime } from 'luxon'
 import type { HistoryVersion } from './components/VersionHistory.svelte'
 
@@ -155,13 +156,15 @@ class API {
   async query <ReturnType = any> (query: string, variables?: any, querySignature?: string): Promise<ReturnType> {
     await this.readyPromise
     let toasted = false
+    const trace = traceContext.startRequest()
     try {
       const response = await this.fetch(environmentConfig.apiBase + '/graphql', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.token ?? ''}`,
           Accept: 'application/json',
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          traceparent: trace.traceparent
         },
         body: JSON.stringify({
           query,
@@ -187,16 +190,20 @@ class API {
     } catch (e: any) {
       if (!toasted) toast(e.message)
       throw e
+    } finally {
+      trace.end()
     }
   }
 
   async restful <ReturnType = any> (url: string) {
     await this.readyPromise
+    const trace = traceContext.startRequest()
     try {
       const resp = await this.fetch(environmentConfig.apiBase + url, {
         headers: {
           Authorization: `Bearer ${this.token ?? ''}`,
-          Accept: 'application/json'
+          Accept: 'application/json',
+          traceparent: trace.traceparent
         }
       })
       if (!resp.ok) {
@@ -212,6 +219,8 @@ class API {
     } catch (e: any) {
       toast(e.message)
       throw e
+    } finally {
+      trace.end()
     }
   }
 
