@@ -29,6 +29,7 @@ services:
       MYSQL_PASS: password
       MYSQL_DATABASE: dosgatodev
       MYSQL_HOST: mysql
+      MYSQL_SKIP_SSL: 'true'
       RESET_DB_ON_STARTUP: 'true'
       JWT_TRUSTED_ISSUERS: '[{ "iss": "unified-auth", "url": "http://fakeauth/jwks" }, { "iss": "dg-render", "secret": "rendertoken" }]'
     volumes:
@@ -50,6 +51,7 @@ services:
       MYSQL_PASS: password
       MYSQL_DATABASE: dosgatodev
       MYSQL_HOST: mysql
+      MYSQL_SKIP_SSL: 'true'
     volumes:
       - dosgatofiles:/files
       - ../dosgato/test/files/blankpdf.pdf:/files/storage/P/K/BUoghpogATqmK14ry1wqKsP-e-S8GVqHKuCxH7k1k
