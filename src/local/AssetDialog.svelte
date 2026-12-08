@@ -3,4 +3,4 @@
 </script>
 
 <FieldText path="title" label="Title" />
-<FieldTextArea path="description" label="Description" helptext="Optional notes about this asset, such as its subject, source, or intended use. This is not alternate text and is not read by screen readers in its place." />
+<FieldTextArea path="description" label="Description" helptext="Optionally describe the image or make note of its subject, source, or intended use. This is not alternative text and is not read by screen readers or assistive technology if alternative text is absent." />

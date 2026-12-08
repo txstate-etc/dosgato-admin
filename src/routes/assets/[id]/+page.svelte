@@ -263,7 +263,7 @@
   <UploadUI title="Upload new file for {asset.path}" helptext="Uploading a new file will replace this asset everywhere it appears." uploadPath="{environmentConfig.apiBase}/assets/replace/{asset.id}" maxFiles={1} on:escape={onModalEscape} on:saved={onUploadSaved} />
 {:else if modal === 'edit' && (!!uiConfig.assetMeta || !!asset.box)}
   <FormDialog icon={fileMagnifyingGlass} title="Edit Asset Details" submit={onMetaSubmit} validate={onMetaValidate} preload={asset.data.meta ?? {}} on:escape={onModalEscape} on:saved={onMetaSaved} let:data {chooserClient} {dataChooserClient}>
-    <FieldTextArea path="altText" label="Alternate Text" helptext="What the image shows or means, in one or two sentences. Screen readers read this aloud. Leave blank only if the image is purely decorative." rows={3} conditional={!!asset.box} />
+    <FieldTextArea path="altText" label="Alternate Text" helptext="Describe what the image shows or means in one or two sentences. This text is shown if the image cannot load and is read aloud by screen readers. Leave this section blank only if the image is purely decorative." rows={3} conditional={!!asset.box} />
     {#if uiConfig.assetMeta}<svelte:component this={uiConfig.assetMeta.dialog} {asset} {data} {environmentConfig} />{/if}
   </FormDialog>
 {:else if modal === 'preview' && image}
