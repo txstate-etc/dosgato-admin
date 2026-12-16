@@ -42,3 +42,5 @@ class InteractionLogger {
 }
 
 export const uiLog = new InteractionLogger()
+// Implementation dialogs reach this through `dialogLog` in @dosgato/templating.
+if (typeof window !== 'undefined') (window as any).uiLog = uiLog
