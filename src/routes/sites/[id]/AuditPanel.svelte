@@ -48,6 +48,7 @@
     display: flex;
     flex-direction: column;
     padding: 0.5em;
+    gap: 1rem;
   }
   li.comment-card .comment-text {
     margin-bottom: 0.5em;
